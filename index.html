@@ -1290,7 +1290,7 @@ async function quoteShare(id) {
   // 先取得 PDF 連結，再讓使用者親手點「LINE 分享」：程式自動跳轉 line.me 在 LINE 內常被擋下（需使用者點擊才會開啟分享畫面）
   shareBox(text, u);
 }
-function shareBox(text, url) {
+function shareBox(text, url, title) {
   let box = document.getElementById('shareBox');
   if (!box) {
     box = document.createElement('div'); box.id = 'shareBox';
@@ -1300,7 +1300,7 @@ function shareBox(text, url) {
   }
   const lineUrl = 'https://line.me/R/share?text=' + encodeURIComponent(text);
   box.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:14px 14px 0 0;padding:18px 16px 22px;display:grid;gap:10px">' +
-    '<b style="font-size:16px">傳送正式報價單</b>' +
+    '<b style="font-size:16px">' + esc(title || '傳送正式報價單') + '</b>' +
     '<div style="font-size:13px;color:#555;white-space:pre-wrap;word-break:break-all;background:#f5f5f5;border-radius:8px;padding:10px">' + esc(text) + '</div>' +
     '<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#06c755" href="' + esc(lineUrl) + '">用 LINE 分享（選擇聊天室）</a>' +
     '<button class="btn" style="background:#1f6fd1" id="shareCopy">複製訊息與連結</button>' +
@@ -1541,6 +1541,7 @@ async function loadAdminQuotes(status) {
           '<input type="file" accept="application/pdf,image/*" id="seal_' + i + '" style="display:none" onchange="sealQuote(' + i + ', this)">' +
           '<div class="row" style="margin-top:8px"><div><button class="btn sm" onclick="$(\'#seal_' + i + '\').click()">' + (q.sealed ? '重新上傳用印版' : '上傳用印版') + '</button></div>' +
           '<div><button class="btn sm gray" onclick="quotePdfRaw(\'' + esc(q.id) + '\')">原始 PDF</button></div></div>' +
+          (q.sealed ? '' : '<div class="row" style="margin-top:8px"><div><button class="btn sm" style="background:#06c755" onclick="quoteSealShare(' + i + ')">📤 用 LINE 傳給原廠用印</button></div></div>') +
           '<div class="row" style="margin-top:8px">' + (q.sealed ? '<div><button class="btn sm gray" onclick="openUrl(\'' + esc(q.sealed) + '\')">用印版</button></div>' : '') +
           '<div><button class="btn sm gray" onclick="cancelQuote(\'' + esc(q.id) + '\', () => loadAdminQuotes())">作廢</button></div></div>' : '') +
       '</div>';
@@ -1587,6 +1588,16 @@ async function quotePdfRaw(id) {
   const r = await api('quotePdf', { id: id, raw: true });
   if (!r.ok) { alert(r.message); return; }
   openUrl(r.url);
+}
+// 待用印：把原始 PDF 用 LINE 傳給原廠（中信）用印，用印後再「上傳用印版」
+async function quoteSealShare(i) {
+  const q = AQ.list[i];
+  const r = await api('quotePdf', { id: q.id, raw: true });
+  if (!r.ok) { alert(r.message); return; }
+  const text = '您好，麻煩協助用印報價單：\n客戶：' + (q.cust ? q.cust.name : '') + '\n報價單編號：' + (q.no || '') +
+    (q.company ? '\n經銷商：' + q.company + (q.handler ? '（承辦 ' + q.handler + '）' : '') : '') +
+    '\nPDF：' + r.url + '\n用印後請回傳掃描檔或照片，謝謝！';
+  shareBox(text, r.url, '傳給原廠用印');
 }
 
 /* ===== 管理後台（僅御宇管理員） ===== */
