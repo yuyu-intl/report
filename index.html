@@ -1286,7 +1286,32 @@ async function quoteShare(id) {
   const u = await quotePdfUrl(id);
   if (!u) return;
   const q = (QD.quotes || []).find(x => x.id === id) || {};
-  location.href = 'https://line.me/R/share?text=' + encodeURIComponent('您好，附上' + (q.cust ? q.cust.name : '') + '廚餘處理設備報價單（編號 ' + (q.no || '') + '）：' + u);
+  const text = '您好，附上' + (q.cust ? q.cust.name : '') + '廚餘處理設備報價單（編號 ' + (q.no || '') + '）：\n' + u;
+  // 先取得 PDF 連結，再讓使用者親手點「LINE 分享」：程式自動跳轉 line.me 在 LINE 內常被擋下（需使用者點擊才會開啟分享畫面）
+  shareBox(text, u);
+}
+function shareBox(text, url) {
+  let box = document.getElementById('shareBox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'shareBox';
+    box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
+    box.onclick = e => { if (e.target === box) box.remove(); };
+    document.body.appendChild(box);
+  }
+  const lineUrl = 'https://line.me/R/share?text=' + encodeURIComponent(text);
+  box.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:14px 14px 0 0;padding:18px 16px 22px;display:grid;gap:10px">' +
+    '<b style="font-size:16px">傳送正式報價單</b>' +
+    '<div style="font-size:13px;color:#555;white-space:pre-wrap;word-break:break-all;background:#f5f5f5;border-radius:8px;padding:10px">' + esc(text) + '</div>' +
+    '<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#06c755" href="' + esc(lineUrl) + '">用 LINE 分享（選擇聊天室）</a>' +
+    '<button class="btn" style="background:#1f6fd1" id="shareCopy">複製訊息與連結</button>' +
+    '<button class="btn" style="background:#6b6a64" id="shareOpen">開啟 PDF</button>' +
+    '<button class="btn" style="background:#ccc;color:#333" id="shareClose">關閉</button></div>';
+  box.querySelector('#shareCopy').onclick = () => {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+      () => alert('已複製，可直接貼到 LINE 聊天室'), () => prompt('請複製以下內容', text));
+  };
+  box.querySelector('#shareOpen').onclick = () => openUrl(url);
+  box.querySelector('#shareClose').onclick = () => box.remove();
 }
 
 /* ===== 進度回報（經銷商回報初訪／場勘／環境評估 → 直接推進，不需審核） ===== */
