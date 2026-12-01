@@ -1288,9 +1288,9 @@ async function quoteShare(id) {
   const q = (QD.quotes || []).find(x => x.id === id) || {};
   const text = '您好，附上' + (q.cust ? q.cust.name : '') + '廚餘處理設備報價單（編號 ' + (q.no || '') + '）：\n' + u;
   // 先取得 PDF 連結，再讓使用者親手點「LINE 分享」：程式自動跳轉 line.me 在 LINE 內常被擋下（需使用者點擊才會開啟分享畫面）
-  shareBox(text, u);
+  shareBox(text, u, '', { id: id, name: '報價單_' + (q.no || '') + '_' + (q.cust ? q.cust.name : '') });
 }
-function shareBox(text, url, title) {
+function shareBox(text, url, title, file) {
   let box = document.getElementById('shareBox');
   if (!box) {
     box = document.createElement('div'); box.id = 'shareBox';
@@ -1299,8 +1299,9 @@ function shareBox(text, url, title) {
     document.body.appendChild(box);
   }
   const lineUrl = 'https://line.me/R/share?text=' + encodeURIComponent(text);
-  box.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:14px 14px 0 0;padding:18px 16px 22px;display:grid;gap:10px">' +
+  box.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:18px 16px 22px;display:grid;gap:10px">' +
     '<b style="font-size:16px">' + esc(title || '傳送正式報價單') + '</b>' +
+    (file ? '<div id="shareImgBox" style="text-align:center;font-size:13px;color:#555">📷 報價單圖片產生中…</div>' : '') +
     '<div style="font-size:13px;color:#555;white-space:pre-wrap;word-break:break-all;background:#f5f5f5;border-radius:8px;padding:10px">' + esc(text) + '</div>' +
     '<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#06c755" href="' + esc(lineUrl) + '">用 LINE 分享（選擇聊天室）</a>' +
     '<button class="btn" style="background:#1f6fd1" id="shareCopy">複製訊息與連結</button>' +
@@ -1312,6 +1313,48 @@ function shareBox(text, url, title) {
   };
   box.querySelector('#shareOpen').onclick = () => openUrl(url);
   box.querySelector('#shareClose').onclick = () => box.remove();
+  if (file) quoteImage(file.id, file.raw).then(blob => {
+    const ib = document.getElementById('shareImgBox'); if (!ib) return;
+    const src = URL.createObjectURL(blob), fname = (file.name || '報價單').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+    const f = new File([blob], fname, { type: blob.type });
+    const canShare = navigator.canShare && navigator.canShare({ files: [f] });
+    ib.innerHTML = '<div style="font-weight:600;color:#06c755;margin-bottom:6px">長按圖片即可儲存或轉傳 LINE</div>' +
+      '<img src="' + src + '" style="width:100%;border:1px solid #ddd;border-radius:6px">' +
+      '<div class="row" style="margin-top:8px">' + (canShare ? '<div><button class="btn sm" style="background:#06c755" id="shareImgBtn">傳送圖片</button></div>' : '') +
+      '<div><a class="btn sm" style="display:block;text-align:center;text-decoration:none;background:#1f6fd1" href="' + src + '" download="' + esc(fname) + '">下載圖片</a></div></div>';
+    const sb = document.getElementById('shareImgBtn');
+    if (sb) sb.onclick = () => navigator.share({ files: [f] }).catch(() => {});
+  }).catch(e => { const ib = document.getElementById('shareImgBox'); if (ib) ib.textContent = '⚠ 圖片產生失敗（' + (e.message || e) + '），請改用下方連結傳送'; });
+}
+// 報價單 PDF → JPG（pdf.js 轉第 1～3 頁，直向拼成一張）；用印版若本來就是圖片則直接使用
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return new Promise((ok, ng) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'build/pdf.min.js';
+    sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'build/pdf.worker.min.js'; ok(); };
+    sc.onerror = () => ng(new Error('無法載入 PDF 轉圖元件')); document.head.appendChild(sc);
+  });
+}
+async function quoteImage(id, raw) {
+  const r = await api('quotePdfData', { id: id, raw: !!raw });
+  if (!r.ok) throw new Error(r.message);
+  const bin = atob(r.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (/^image\//.test(r.mime)) return new Blob([bytes], { type: r.mime });
+  await loadPdfJs();
+  const pdf = await pdfjsLib.getDocument({ data: bytes, cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/' }).promise;
+  const cvs = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 3); n++) {
+    const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 1400 / pg.getViewport({ scale: 1 }).width });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: cx, viewport: vp }).promise; cvs.push(c);
+  }
+  const out = document.createElement('canvas'); out.width = cvs[0].width; out.height = cvs.reduce((a, c) => a + c.height, 0);
+  const ox = out.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, out.width, out.height);
+  let y = 0; cvs.forEach(c => { ox.drawImage(c, 0, y); y += c.height; });
+  return new Promise((ok, ng) => out.toBlob(b => b ? ok(b) : ng(new Error('轉圖失敗')), 'image/jpeg', 0.92));
 }
 
 /* ===== 進度回報（經銷商回報初訪／場勘／環境評估 → 直接推進，不需審核） ===== */
@@ -1597,7 +1640,7 @@ async function quoteSealShare(i) {
   const text = '您好，麻煩協助用印報價單：\n客戶：' + (q.cust ? q.cust.name : '') + '\n報價單編號：' + (q.no || '') +
     (q.company ? '\n經銷商：' + q.company + (q.handler ? '（承辦 ' + q.handler + '）' : '') : '') +
     '\nPDF：' + r.url + '\n用印後請回傳掃描檔或照片，謝謝！';
-  shareBox(text, r.url, '傳給原廠用印');
+  shareBox(text, r.url, '傳給原廠用印', { id: q.id, raw: true, name: '報價單_' + (q.no || '') + '_' + (q.cust ? q.cust.name : '') + '_待用印' });
 }
 
 /* ===== 管理後台（僅御宇管理員） ===== */
