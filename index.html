@@ -1195,7 +1195,9 @@ function editQuote(id) {
       '<div><button type="button" class="btn sm gray" onclick="qAdd(\'other\')">＋其他項目</button></div></div>' +
       '<div class="hint">設備與三年耗材綁定報價（耗材＝芯片＋酵素一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請改設備「數量」，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等。</div>' +
       '<div id="qTot" style="margin-top:10px"></div></div>' +
-    '<div class="card"><label class="dl">備註（會印在報價單上）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label></div>' +
+    '<div class="card"><div class="hint" style="margin-top:0">正式報價單分兩張：設備報價單（設備＋其他項目）與三年耗材報價單，各自計稅與簽章。</div>' +
+      '<label class="dl">設備報價單備註（印在設備報價單）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label>' +
+      '<label class="dl">耗材報價單備註（印在耗材明細下方備註欄）<textarea id="qConsNote" placeholder="例：耗材於安裝當日交付；第 2、3 年耗材到期前一個月配送">' + esc(q ? q.consNote || '' : '') + '</textarea></label></div>' +
     '<button class="btn" id="qSubmit" onclick="submitQuote()">送出給御宇審核</button>';
   if (q) $('#qModel').value = (lines.find(l => l.model) || {}).model || QD.models[0];
   qCalc();
@@ -1250,7 +1252,7 @@ function qCalc() {
 }
 async function submitQuote() {
   const g = k => document.querySelector('.qc-' + k).value;
-  const data = { id: QE.id, caseId: QD.caseId, note: $('#qNote').value, lines: qCollect(),
+  const data = { id: QE.id, caseId: QD.caseId, note: $('#qNote').value, consNote: $('#qConsNote').value, lines: qCollect(),
     cust: { name: g('name'), taxId: g('taxId'), address: g('address'), contact: g('contact'), phone: g('phone'), email: g('email') } };
   if (!data.cust.name.trim()) { alert('請填寫客戶名稱'); return; }
   if (data.cust.taxId && !/^\d{8}$/.test(data.cust.taxId)) { alert('客戶統一編號須為 8 碼數字（沒有可留空）'); return; }
@@ -1568,7 +1570,8 @@ async function loadAdminQuotes(status) {
         linesTable(q.lines) +
         (edit && q.warns && q.warns.some(Boolean) ? '<div class="alerts">' + q.lines.map((l, k) => q.warns[k] ? '⚠ ' + esc(l.name) + '：' + esc(q.warns[k]) : '').filter(Boolean).join('<br>') + '</div>' : '') +
         quoteTotalsHtml(q) +
-        (q.note ? '<div class="meta">備註：' + esc(q.note) + '</div>' : '') +
+        (q.note ? '<div class="meta">設備備註：' + esc(q.note) + '</div>' : '') +
+        (q.consNote ? '<div class="meta">耗材備註：' + esc(q.consNote) + '</div>' : '') +
         (q.pre && q.pre.comment ? '<div class="meta">預審意見：' + esc(q.pre.comment) + '</div>' : '') +
         (q.comment ? (/^待/.test(q.status) ? '<div class="alerts">🔁 經銷商已修改後重新送出' + (qResend(q) ? '（第 ' + (qResend(q) + 1) + ' 次送審）' : '') + '<br>前次退回原因：' + esc(q.comment) + '</div>'
           : '<div class="meta">審核意見：' + esc(q.comment) + '</div>') : '') +
