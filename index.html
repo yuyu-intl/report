@@ -1172,6 +1172,11 @@ function renderQuotes() {
   box.innerHTML = h;
   window.scrollTo(0, 0);
 }
+function qQtySel(v) {
+  const n = Math.max(1, parseInt(v, 10) || 1), max = Math.max(30, n);
+  let o = ''; for (let i = 1; i <= max; i++) o += '<option' + (i === n ? ' selected' : '') + '>' + i + '</option>';
+  return '<select class="ql-qty" onchange="qCalc()">' + o + '</select>';
+}
 function qLineHtml(l) {
   const r = l.kind === 'machine' || l.kind === 'cons' ? (QD.retail[l.model] || {})[l.kind] || 0 : 0;
   return '<div class="pending qline" data-kind="' + esc(l.kind) + '" data-model="' + esc(l.model || '') + '" data-retail="' + r + '">' +
@@ -1181,7 +1186,9 @@ function qLineHtml(l) {
       : '<div style="flex:0 0 44px;align-self:flex-end"><span class="badge">綁定</span></div>') + '</div>' +
     '<label class="dl">規格說明<input class="ql-spec" value="' + esc(l.kind === 'cons' && l.model ? consSpec(l.model) : (l.spec || '')) + '"' + (l.kind === 'cons' ? ' readonly' : '') + '></label>' +
     '<div class="row"><div style="flex:0 0 64px"><label class="dl">單位<input class="ql-unit" value="' + esc(l.unit || '') + '"></label></div>' +
-    '<div style="flex:0 0 72px"><label class="dl">數量<input class="ql-qty" type="number" min="1" max="100" value="' + esc(l.qty || 1) + '" oninput="qCalc()"' + (l.kind === 'cons' ? ' readonly title="與設備台數相同"' : '') + '></label></div>' +
+    '<div style="flex:0 0 ' + (l.kind === 'machine' ? '84' : '72') + 'px"><label class="dl">' + (l.kind === 'machine' ? '台數' : '數量') +
+      (l.kind === 'machine' ? qQtySel(l.qty)   // 設備台數用下拉選單（手機好選），耗材組數自動相同
+        : '<input class="ql-qty" type="number" inputmode="numeric" min="1" max="100" value="' + esc(l.qty || 1) + '" oninput="qCalc()"' + (l.kind === 'cons' ? ' readonly title="與設備台數相同"' : '') + '>') + '</label></div>' +
     '<div><label class="dl">未稅單價（元）<input class="ql-price" inputmode="numeric" value="' + esc(l.price != null ? l.price : '') + '" oninput="qCalc()"></label></div></div>' +
     '<div class="hint ql-note">' + (r ? '建議售價 ' + r.toLocaleString() + ' 元' : '其他項目') + '</div></div>';
 }
@@ -1202,7 +1209,7 @@ function editQuote(id) {
       '<div class="row" id="qAddRow" style="margin-top:10px">' +
 
       '<div><button type="button" class="btn sm gray" onclick="qAdd(\'other\')">＋其他項目</button></div></div>' +
-      '<div class="hint">設備與三年耗材綁定報價（耗材＝芯片＋酵素一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請改設備「數量」，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等。</div>' +
+      '<div class="hint">設備與三年耗材綁定報價（耗材＝芯片＋酵素一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請用設備「台數」下拉選單，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等。</div>' +
       '<div id="qTot" style="margin-top:10px"></div></div>' +
     '<div class="card"><div class="hint" style="margin-top:0">正式報價單分兩張：設備報價單（設備＋其他項目）與三年耗材報價單，各自計稅與簽章。</div>' +
       '<label class="dl">設備報價單備註（印在設備報價單）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label>' +
@@ -1229,7 +1236,7 @@ function qAdd(kind) {
   // 2026-12-03 可多機型報價：每個機型一組「設備＋三年耗材」；同機型已存在就改數量
   if (kind !== 'other' && !qHas(kind === 'machine' ? 'cons' : 'machine', m)) setTimeout(() => qAdd(kind === 'machine' ? 'cons' : 'machine'), 0);   // 設備與耗材一起加入
   const ex = kind !== 'other' && qHas(kind, m);
-  if (ex) { const n = ex.querySelector('.ql-qty'); n.focus(); n.select(); return; }
+  if (ex) { const n = ex.querySelector('.ql-qty'); n.focus(); if (n.select) n.select(); alert(m + ' 已在報價內容中，請直接改該機型的台數'); return; }
   const l = kind === 'machine' ? { kind: kind, model: m, name: '商用廚餘處理機 ' + m, spec: '含智能溫控與攪拌系統', unit: '台', qty: 1, price: QD.retail[m].machine }
     : kind === 'cons' ? { kind: kind, model: m, name: '三年耗材（生物芯片＋酵素，' + m + ' 專用）', spec: consSpec(m), unit: '組', qty: 1, price: QD.retail[m].cons }
     : { kind: 'other', model: '', name: '', spec: '', unit: '式', qty: 1, price: '' };
