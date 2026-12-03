@@ -363,6 +363,19 @@
 </main>
 
 <script>
+// 自動更新：LINE 內建瀏覽器常沿用舊頁面；開啟時比對伺服器版本（Last-Modified），較新就刷新快取並重新載入一次
+(async function freshCheck() {
+  try {
+    if (sessionStorage.getItem('fc') === '1') { sessionStorage.removeItem('fc'); return; }
+    const r = await fetch(location.pathname + '?fc=' + Date.now(), { cache: 'no-store' });
+    const lm = r.headers.get('last-modified');
+    if (lm && new Date(lm) - new Date(document.lastModified) > 60000) {
+      await fetch(location.href, { cache: 'reload' }).catch(() => {});
+      sessionStorage.setItem('fc', '1');
+      location.reload();
+    }
+  } catch (e) {}
+})();
 /******** 設定區 ********/
 const LIFF_ID = '2012023290-1MVnfTqT';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxlbCTV9QIBRMLnBoHAtrgpO8H3mH2jJ9KfRxBtK9QyvbpzUGsRrbWPDOh3h5q0QHN-/exec';
