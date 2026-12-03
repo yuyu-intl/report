@@ -1129,6 +1129,7 @@ async function openQuote(caseId, back) {
   } catch (e) { box.innerHTML = '<div class="center">連線失敗，請稍後再試</div>'; }
 }
 function quoteBack() {
+  if (QD && QD.back === 'adminq') { show('admin'); loadAdminQuotes(); return; }
   if (QD && QD.back === 'admin') loadAdminCases(adminFilter.agentId, adminFilter.status, adminFilter.deal);
   else openTab('list');
 }
@@ -1141,11 +1142,19 @@ function quoteTotalsHtml(q) {
   return '<div class="meta" style="text-align:right">未稅 ' + nt(q.sub) + '｜營業稅 5% ' + nt(q.tax) + '<br><b style="font-size:16px;color:var(--deep)">含稅總額 ' + nt(q.total) + '</b>' +
     (q.discount ? '<br><span style="color:var(--amb)">折讓合計（未稅）' + nt(q.discount) + '</span>' : '') + '</div>';
 }
+// 核准前（待預審／待審核／已退回）可修改：建立的經銷商修改後重新送審；御宇管理員可直接修改（維持審核狀態、通知經銷商）
+const qMine = q => !!(ME.agent && q.agentId === ME.agent.id);
+const qCanEdit = q => ['待預審', '待審核', '已退回'].indexOf(q.status) >= 0 && (qMine(q) || ME.isAdmin);
+async function adminEditQuote(i) {
+  const q = AQ.list[i];
+  await openQuote(q.caseId, 'adminq');
+  if (QD && QD.quotes && QD.quotes.some(x => x.id === q.id)) editQuote(q.id);
+}
 function renderQuotes() {
   const box = $('#quote');
   let h = '<button class="back" onclick="quoteBack()">‹ 返回</button>' +
     '<div class="card"><h2>報價單｜' + esc(QD.org) + '</h2>' +
-    '<div class="hint">報價單送出後由御宇審核，核准後才會給正式編號、可下載 PDF 傳給客戶。單價預設為建議售價（未稅），可依實際報價調整，低於建議售價會標示折讓。</div>' +
+    '<div class="hint">報價單送出後由御宇審核，核准後才會給正式編號、可下載 PDF 傳給客戶。核准前發現填錯，可按「✏️ 修改重送」改正後重新送審。單價預設為建議售價（未稅），可依實際報價調整，低於建議售價會標示折讓。</div>' +
     '<button class="btn sm" style="margin-top:10px" onclick="editQuote()">＋ 新增報價單</button></div>';
   if (!QD.quotes.length) h += '<div class="center">此案件尚無報價單</div>';
   h += QD.quotes.map(q => '<div class="card case">' +
@@ -1157,8 +1166,8 @@ function renderQuotes() {
     '<div class="row" style="margin-top:8px">' +
       (q.status === '已核准' && (q.sealed || q.sealOld) ? '<div><button class="btn sm" onclick="quotePdf(\'' + esc(q.id) + '\')">下載 PDF</button></div>' +
                               '<div><button class="btn sm gray" onclick="quoteShare(\'' + esc(q.id) + '\')">用 LINE 傳送</button></div>' : '') +
-      (q.status === '已退回' ? '<div><button class="btn sm" onclick="editQuote(\'' + esc(q.id) + '\')">修改</button></div>' +
-                              '<div><button class="btn sm gray" onclick="cancelQuote(\'' + esc(q.id) + '\')">作廢</button></div>' : '') +
+      (qCanEdit(q) ? '<div><button class="btn sm" onclick="editQuote(\'' + esc(q.id) + '\')">' + (q.status === '已退回' ? '修改' : '✏️ 修改重送') + '</button></div>' : '') +
+      (q.status === '已退回' ? '<div><button class="btn sm gray" onclick="cancelQuote(\'' + esc(q.id) + '\')">作廢</button></div>' : '') +
     '</div></div>').join('');
   box.innerHTML = h;
   window.scrollTo(0, 0);
@@ -1198,7 +1207,7 @@ function editQuote(id) {
     '<div class="card"><div class="hint" style="margin-top:0">正式報價單分兩張：設備報價單（設備＋其他項目）與三年耗材報價單，各自計稅與簽章。</div>' +
       '<label class="dl">設備報價單備註（印在設備報價單）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label>' +
       '<label class="dl">耗材報價單備註（印在耗材明細下方備註欄）<textarea id="qConsNote" placeholder="例：耗材於安裝當日交付；第 2、3 年耗材到期前一個月配送">' + esc(q ? q.consNote || '' : '') + '</textarea></label></div>' +
-    '<button class="btn" id="qSubmit" onclick="submitQuote()">送出給御宇審核</button>';
+    '<button class="btn" id="qSubmit" onclick="submitQuote()">' + (q && !qMine(q) && ME.isAdmin ? '儲存修改（御宇，將通知經銷商）' : q && q.status !== '已退回' ? '修改並重新送審' : '送出給御宇審核') + '</button>';
   if (q) $('#qModel').value = (lines.find(l => l.model) || {}).model || QD.models[0];
   qCalc();
   window.scrollTo(0, 0);
@@ -1261,7 +1270,7 @@ async function submitQuote() {
   try {
     const r = await api('quoteSave', data);
     alert(r.ok ? '✅ ' + r.message : r.message);
-    if (r.ok) openQuote(QD.caseId, QD.back);
+    if (r.ok) { if (QD.back === 'adminq') quoteBack(); else openQuote(QD.caseId, QD.back); }
   } catch (e) { alert('連線失敗，請稍後再試'); }
   finally { btn.disabled = false; btn.textContent = '送出給御宇審核'; }
 }
@@ -1553,7 +1562,7 @@ async function loadAdminQuotes(status) {
     let h = '<button class="back" onclick="loadAdmin()">‹ 返回經銷商列表</button>' +
       '<div class="card"><h2>報價單審核（' + r.quotes.length + '）</h2><div class="filters">' +
       sts.map(s => '<button class="' + (s === AQ.status ? 'on' : '') + '" onclick="loadAdminQuotes(\'' + s + '\')">' + (s || '全部') + '</button>').join('') + '</div>' +
-      '<div class="hint">御宇只做審核（核准或退回），不能修改報價內容；需要調整請退回，由經銷商修改後重送。核准後給正式編號（報價日期＋A＋流水號）、產生 PDF 並寄到御宇信箱待用印，案件自動推進到「報價」；用印後在「待用印」上傳用印版，系統才通知經銷商下載。「待審核」含待預審。包羅的報價單需兩道審核：鄧昌勝預審 → 御宇（周郁菁）核准。</div></div>';
+      '<div class="hint">御宇可按「✏️ 修改內容」直接修改待審核或已退回的報價單（維持審核狀態，並以 LINE 通知經銷商），也可退回由經銷商修改後重送。核准後給正式編號（報價日期＋A＋流水號）、產生 PDF 並寄到御宇信箱待用印，案件自動推進到「報價」；用印後在「待用印」上傳用印版，系統才通知經銷商下載。「待審核」含待預審。包羅的報價單需兩道審核：鄧昌勝預審 → 御宇（周郁菁）核准。</div></div>';
     if (!r.quotes.length) h += '<div class="center">沒有符合的報價單</div>';
     h += r.quotes.map((q, i) => {
       const pend = q.status === '待審核' || q.status === '待預審';
@@ -1576,6 +1585,7 @@ async function loadAdminQuotes(status) {
         (q.comment ? (/^待/.test(q.status) ? '<div class="alerts">🔁 經銷商已修改後重新送出' + (qResend(q) ? '（第 ' + (qResend(q) + 1) + ' 次送審）' : '') + '<br>前次退回原因：' + esc(q.comment) + '</div>'
           : '<div class="meta">審核意見：' + esc(q.comment) + '</div>') : '') +
         (wait ? '<div class="alerts">' + wait + '</div>' : '') +
+        (pend || q.status === '已退回' ? '<div class="row" style="margin-top:8px"><div><button class="btn sm gray" onclick="adminEditQuote(' + i + ')">✏️ 修改內容</button></div></div>' : '') +
         (edit ? '<textarea class="aq-comment" placeholder="審核意見（退回時必填）" style="margin-top:8px"></textarea>' +
           '<div class="row" style="margin-top:8px"><div><button class="btn sm" onclick="reviewQuote(' + i + ', \'approve\')">' + (q.status === '待預審' && ME.isPreReviewer ? '預審通過（送御宇核准）' : '核准並產生報價單') + '</button></div>' +
           '<div><button class="btn sm gray" onclick="reviewQuote(' + i + ', \'reject\')">退回</button></div></div>' : '') +
