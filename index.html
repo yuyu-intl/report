@@ -1190,7 +1190,25 @@ function qQtySel(v) {
   let o = ''; for (let i = 1; i <= max; i++) o += '<option' + (i === n ? ' selected' : '') + '>' + i + '</option>';
   return '<select class="ql-qty" onchange="qCalc()">' + o + '</select>';
 }
+// 優惠減免：指定從耗材或設備報價單扣除（金額填正數，報價單上顯示負數）
+function qDiscHtml(l) {
+  const tg = l.target === 'machine' ? 'machine' : 'cons';
+  return '<div class="pending qline" data-kind="disc" data-model="" data-retail="0">' +
+    '<div class="row"><div><label class="dl">優惠名稱<input class="ql-name" value="' + esc(l.name || (tg === 'cons' ? '耗材優惠減免' : '設備優惠減免')) + '"></label></div>' +
+    '<div style="flex:0 0 44px;align-self:flex-end"><button type="button" class="btn sm gray" onclick="this.closest(\'.qline\').remove();qCalc()">✕</button></div></div>' +
+    '<div class="row"><div><label class="dl">從哪一張扣除<select class="ql-target" onchange="qDiscTarget(this)"><option value="cons"' + (tg === 'cons' ? ' selected' : '') + '>耗材報價單</option><option value="machine"' + (tg === 'machine' ? ' selected' : '') + '>設備報價單</option></select></label></div>' +
+    '<div><label class="dl">減免金額（未稅，元）<input class="ql-price" inputmode="numeric" placeholder="例：120000" value="' + esc(l.price != null ? l.price : '') + '" oninput="qCalc()"></label></div></div>' +
+    '<label class="dl">說明（選填，印在規格欄）<input class="ql-spec" value="' + esc(l.spec || '') + '" placeholder="例：說明會優惠，第一年耗材免費"></label>' +
+    '<input class="ql-unit" type="hidden" value="式"><input class="ql-qty" type="hidden" value="1">' +
+    '<div class="hint ql-note">優惠減免</div></div>';
+}
+function qDiscTarget(sel) {
+  const n = sel.closest('.qline').querySelector('.ql-name');
+  if (/^(耗材|設備)優惠減免$/.test(n.value)) n.value = sel.value === 'cons' ? '耗材優惠減免' : '設備優惠減免';
+  qCalc();
+}
 function qLineHtml(l) {
+  if (l.kind === 'disc') return qDiscHtml(l);
   const r = l.kind === 'machine' || l.kind === 'cons' ? (QD.retail[l.model] || {})[l.kind] || 0 : 0;
   return '<div class="pending qline" data-kind="' + esc(l.kind) + '" data-model="' + esc(l.model || '') + '" data-retail="' + r + '">' +
     '<div class="row"><div><label class="dl">品名<input class="ql-name" value="' + esc(l.name) + '"></label></div>' +
@@ -1221,8 +1239,9 @@ function editQuote(id) {
       '<div id="qLines">' + lines.map(qLineHtml).join('') + '</div>' +
       '<div class="row" id="qAddRow" style="margin-top:10px">' +
 
-      '<div><button type="button" class="btn sm gray" onclick="qAdd(\'other\')">＋其他項目</button></div></div>' +
-      '<div class="hint">設備與三年耗材綁定報價（耗材＝芯片＋酵素一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請用設備「台數」下拉選單，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等。</div>' +
+      '<div><button type="button" class="btn sm gray" onclick="qAdd(\'other\')">＋其他項目</button></div>' +
+      '<div><button type="button" class="btn sm gray" onclick="qAdd(\'disc\')">＋優惠減免</button></div></div>' +
+      '<div class="hint">設備與三年耗材綁定報價（耗材＝芯片＋酵素一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請用設備「台數」下拉選單，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等；「＋優惠減免」可填減免金額（例：第一年耗材優惠），選擇從耗材或設備報價單扣除，報價單上顯示為負數。</div>' +
       '<div id="qTot" style="margin-top:10px"></div></div>' +
     '<div class="card"><div class="hint" style="margin-top:0">正式報價單分兩張：設備報價單（設備＋其他項目）與三年耗材報價單，各自計稅與簽章。</div>' +
       '<label class="dl">設備報價單備註（印在設備報價單）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label>' +
@@ -1247,11 +1266,12 @@ function consSpec(m) { const y = Math.round(((QD.retail[m] || {}).cons || 0) / 3
 function qAdd(kind) {
   const m = $('#qModel').value;
   // 2026-12-03 可多機型報價：每個機型一組「設備＋三年耗材」；同機型已存在就改數量
-  if (kind !== 'other' && !qHas(kind === 'machine' ? 'cons' : 'machine', m)) setTimeout(() => qAdd(kind === 'machine' ? 'cons' : 'machine'), 0);   // 設備與耗材一起加入
-  const ex = kind !== 'other' && qHas(kind, m);
+  if (kind !== 'other' && kind !== 'disc' && !qHas(kind === 'machine' ? 'cons' : 'machine', m)) setTimeout(() => qAdd(kind === 'machine' ? 'cons' : 'machine'), 0);   // 設備與耗材一起加入
+  const ex = kind !== 'other' && kind !== 'disc' && qHas(kind, m);
   if (ex) { const n = ex.querySelector('.ql-qty'); n.focus(); if (n.select) n.select(); alert(m + ' 已在報價內容中，請直接改該機型的台數'); return; }
   const l = kind === 'machine' ? { kind: kind, model: m, name: '商用廚餘處理機 ' + m, spec: '含智能溫控與攪拌系統', unit: '台', qty: 1, price: QD.retail[m].machine }
     : kind === 'cons' ? { kind: kind, model: m, name: '三年耗材（生物芯片＋酵素，' + m + ' 專用）', spec: consSpec(m), unit: '組', qty: 1, price: QD.retail[m].cons }
+    : kind === 'disc' ? { kind: 'disc', target: 'cons', name: '耗材優惠減免', spec: '', unit: '式', qty: 1, price: '' }
     : { kind: 'other', model: '', name: '', spec: '', unit: '式', qty: 1, price: '' };
   $('#qLines').insertAdjacentHTML('beforeend', qLineHtml(l));
   qCalc();
@@ -1259,7 +1279,8 @@ function qAdd(kind) {
 function qCollect() {
   return [...document.querySelectorAll('#qLines .qline')].map(w => ({ kind: w.dataset.kind, model: w.dataset.model,
     name: w.querySelector('.ql-name').value, spec: w.querySelector('.ql-spec').value, unit: w.querySelector('.ql-unit').value,
-    qty: w.querySelector('.ql-qty').value, price: w.querySelector('.ql-price').value.replace(/[,\s]/g, '') }));
+    qty: w.querySelector('.ql-qty').value, price: w.querySelector('.ql-price').value.replace(/[,\s]/g, ''),
+    target: (w.querySelector('.ql-target') || {}).value }));
 }
 function qCalc() {
   let sub = 0, disc = 0;
@@ -1269,6 +1290,11 @@ function qCalc() {
   document.querySelectorAll('#qLines .qline').forEach(w => {
     const qty = parseInt(w.querySelector('.ql-qty').value, 10) || 0, price = Math.round(Number(w.querySelector('.ql-price').value.replace(/[,\s]/g, ''))) || 0;
     const r = Number(w.dataset.retail) || 0;
+    if (w.dataset.kind === 'disc') {   // 優惠減免：從小計扣除
+      sub -= price; disc += price;
+      w.querySelector('.ql-note').innerHTML = '<span style="color:var(--amb)">減免 ' + nt(-price) + '</span>（從' + (w.querySelector('.ql-target').value === 'cons' ? '耗材' : '設備') + '報價單扣除）';
+      return;
+    }
     sub += qty * price;
     const d = r && price < r ? (r - price) * qty : 0;
     disc += d;
