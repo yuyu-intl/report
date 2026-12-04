@@ -142,12 +142,12 @@ var sel = (q.get('m') || '').split(',').map(function (x) { var a = x.split(':');
   .filter(function (x) { return M.some(function (d) { return d.m === x; }); });
 if (!sel.length) sel = M.map(function (d) { return d.m; });
 M.forEach(function (d) { if (!QTY[d.m]) QTY[d.m] = 1; });
-var SUM = q.get('sum') === '1';
+var SUM = q.get('sum') !== '0';   // 2026-12-04 預設顯示合計（總和金額）；sum=0 才隱藏
 document.getElementById('to').value = q.get('to') || '';
 document.getElementById('mods').innerHTML = M.map(function (d) {
   return '<span class="mq"><label class="ck"><input type="checkbox" value="' + d.m + '"' + (sel.indexOf(d.m) >= 0 ? ' checked' : '') + '> ' + d.m + '</label>' +
     '<input type="number" class="qty" min="1" max="99" value="' + QTY[d.m] + '" data-m="' + d.m + '" aria-label="' + d.m + ' 台數">台</span>';
-}).join('') + '<label class="ck"><input type="checkbox" id="sum"' + (SUM ? ' checked' : '') + '> 顯示合計列（同時購買多機型）</label>';
+}).join('') + '<label class="ck"><input type="checkbox" id="sum"' + (SUM ? ' checked' : '') + '> 顯示合計（總和金額）</label>';
 // 客戶連結（有 m 參數）只顯示評估表，不顯示操作列
 if (q.get('view') === '1') document.getElementById('ctl').style.display = 'none';
 function chosen() { return M.filter(function (d) { return sel.indexOf(d.m) >= 0; }); }
@@ -166,7 +166,7 @@ function render() {
        '<td>' + fm(el) + '</td>', d.water == null ? '<td class="na">待確認</td>' : '<td>' + (d.water * 30 * n).toFixed(2) + '</td>']
         .map(function (c) { return c.replace('<td', '<td style="background:' + d.bg + '"'); }).join('') + '</tr>';
   });
-  if (SUM && list.length > 1) rows.push('<tr class="sum"><td>合計</td><td>' + S.n + ' 台</td><td>' + fm(S.dev) + '</td><td>' + fm(S.con) + '</td><td>' + fm(S.tax) + '</td><td class="hl">' + fm(S.tot) +
+  if (SUM && list.length) rows.push('<tr class="sum"><td>合計</td><td>' + S.n + ' 台</td><td>' + fm(S.dev) + '</td><td>' + fm(S.con) + '</td><td>' + fm(S.tax) + '</td><td class="hl">' + fm(S.tot) +
     '</td><td class="hl">' + fm(S.mon) + '</td><td>' + fm(S.el) + '</td><td>' + (S.waNA ? S.wa.toFixed(2) + '+' : S.wa.toFixed(2)) + '</td></tr>');
   document.getElementById('priceRows').innerHTML = rows.join('');
   var pg = document.getElementById('page'); pg.classList.toggle('t1', rows.length >= 3); pg.classList.toggle('t2', rows.length >= 5);
@@ -202,7 +202,7 @@ document.getElementById('to').addEventListener('input', render);
 window.addEventListener('resize', fit);
 function link() {
   var to = document.getElementById('to').value.trim();
-  return location.origin + location.pathname + '?view=1&m=' + encodeURIComponent(sel.map(function (m) { return QTY[m] > 1 ? m + ':' + QTY[m] : m; }).join(',')) + (SUM ? '&sum=1' : '') + (to ? '&to=' + encodeURIComponent(to) : '');
+  return location.origin + location.pathname + '?view=1&m=' + encodeURIComponent(sel.map(function (m) { return QTY[m] > 1 ? m + ':' + QTY[m] : m; }).join(',')) + (SUM ? '' : '&sum=0') + (to ? '&to=' + encodeURIComponent(to) : '');
 }
 function copyLink() {
   var u = link();
