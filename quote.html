@@ -108,11 +108,11 @@
   <label class="rate">電價 <input id="kwh" type="number" step="0.1" min="0" value="3" inputmode="decimal"> 元／度</label>
   <div class="scroll">
     <table id="util">
-      <thead><tr><th>機型</th><th>平均功率<br>（kW）</th><th>每日用電<br>（度）</th><th>每月電費<br>（元）</th><th>每日用水<br>（度）</th><th>每月用水<br>（度）</th></tr></thead>
+      <thead><tr><th>機型</th><th>每小時用電<br>（度）</th><th>每日用電<br>（度）</th><th>每月電費<br>（元）</th><th>每日用水<br>（度）</th><th>每月用水<br>（度）</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
-  <p class="note">用電＝平均功率 × 24 小時；每月以 30 日計。用水依每次噴水 15 秒約 1.5 L、每小時 6 次估算（約 9 L／小時；1 度＝1,000 L），實際依設備噴水循環與現場測試為準。</p>
+  <p class="note">用電＝每小時用電 × 24 小時；每月以 30 日計。每小時用電依運轉循環（正轉 360 秒、反轉 360 秒、待機 480 秒）估算。用水依每次噴水 15 秒約 1.5 L、每小時 6 次估算（約 9 L／小時；1 度＝1,000 L），實際依設備噴水循環與現場測試為準。</p>
 </section>
 
 <section class="card">
@@ -164,15 +164,15 @@
 </div>
 <script>
 var TAX = 0.05, R = 0.03 / 12, N = 36;
-// 價格：新台幣元（未稅）；kw：平均耗電功率；water：每日用水（L；BM-400 與 BM-199 相同）；size：寬×深×高 mm；wt：kg
+// 價格：新台幣元（未稅）；kw：每小時用電（度）；water：每日用水（L；BM-400 與 BM-199 相同）；size：寬×深×高 mm；wt：kg
 var data = [
-  { m: 'BM-50',  cap: 50,  dev: 618000,  con: 75000,  kw: 0.43, water: 216, size: '690 × 460 × 905',   wt: 94,
+  { m: 'BM-50',  cap: 50,  dev: 618000,  con: 75000,  kw: 0.12, water: 216, size: '690 × 460 × 905',   wt: 94,
     use: '中小型餐廳、辦公室與社區', adv: '機身精巧、操作簡單，平均功率低，適合中小量廚餘。' },
-  { m: 'BM-99',  cap: 99,  dev: 808000,  con: 90000,  kw: 0.79, water: 216, size: '990 × 835 × 1325',  wt: 243,
+  { m: 'BM-99',  cap: 99,  dev: 808000,  con: 90000,  kw: 0.45, water: 216, size: '990 × 835 × 1325',  wt: 243,
     use: '餐飲與學校食堂', adv: '支援連續投入、單日完成，減少暫存、異味與委外清運成本。' },
-  { m: 'BM-199', cap: 199, dev: 988000,  con: 120000, kw: 0.79, water: 216, size: '1200 × 835 × 1325', wt: 272,
+  { m: 'BM-199', cap: 199, dev: 988000,  con: 120000, kw: 0.45, water: 216, size: '1200 × 835 × 1325', wt: 272,
     use: '大型餐飲與飯店', adv: '支援集中式廚餘管理；功率與 BM-99 相同，每公斤電費更低。' },
-  { m: 'BM-400', cap: 400, dev: 1670000, con: 180000, kw: 0.79, water: 216, size: '1400 × 935 × 1010', wt: 320,
+  { m: 'BM-400', cap: 400, dev: 1670000, con: 180000, kw: 0.90, water: 216, size: '1400 × 935 × 1010', wt: 320,
     use: '大型餐飲集團、飯店與食品加工廠', adv: '大量廚餘就地處理；處理量更大可多台並聯建置。' }
 ];
 var fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
@@ -197,7 +197,7 @@ function util() {
   var p = parseFloat(document.getElementById('kwh').value) || 0;
   document.querySelector('#util tbody').innerHTML = data.map(function (d) {
     var day = d.kw * 24, w = d.water == null ? '<td class="na">待確認</td><td class="na">待確認</td>' : '<td>' + (d.water / 1000).toFixed(2) + '</td><td>' + (d.water * 30 / 1000).toFixed(2) + '</td>';
-    return '<tr><td>' + d.m + '</td><td>' + d.kw + '</td><td>' + (Math.round(day * 100) / 100) + '</td><td class="hl">' + fmt(day * 30 * p) + '</td>' + w + '</tr>';
+    return '<tr><td>' + d.m + '</td><td>' + d.kw.toFixed(2) + '</td><td>' + (Math.round(day * 100) / 100) + '</td><td class="hl">' + fmt(day * 30 * p) + '</td>' + w + '</tr>';
   }).join('');
 }
 document.getElementById('kwh').addEventListener('input', util);
