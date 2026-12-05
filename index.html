@@ -1269,7 +1269,7 @@ function qAdd(kind) {
   if (kind !== 'other' && kind !== 'disc' && !qHas(kind === 'machine' ? 'cons' : 'machine', m)) setTimeout(() => qAdd(kind === 'machine' ? 'cons' : 'machine'), 0);   // 設備與耗材一起加入
   const ex = kind !== 'other' && kind !== 'disc' && qHas(kind, m);
   if (ex) { const n = ex.querySelector('.ql-qty'); n.focus(); if (n.select) n.select(); alert(m + ' 已在報價內容中，請直接改該機型的台數'); return; }
-  const l = kind === 'machine' ? { kind: kind, model: m, name: '商用廚餘處理機 ' + m, spec: '含智能溫控與攪拌系統', unit: '台', qty: 1, price: QD.retail[m].machine }
+  const l = kind === 'machine' ? { kind: kind, model: m, name: '商用廚餘處理機 ' + m, spec: '日處理量' + m.replace('BM-', '') + 'kg，含智能攪拌系統', unit: '台', qty: 1, price: QD.retail[m].machine }
     : kind === 'cons' ? { kind: kind, model: m, name: '三年耗材（生物芯片＋酵素，' + m + ' 專用）', spec: consSpec(m), unit: '組', qty: 1, price: QD.retail[m].cons }
     : kind === 'disc' ? { kind: 'disc', target: 'cons', name: '耗材優惠減免', spec: '', unit: '式', qty: 1, price: '' }
     : { kind: 'other', model: '', name: '', spec: '', unit: '式', qty: 1, price: '' };
