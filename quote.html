@@ -68,7 +68,7 @@
   <div class="tag">御宇國際｜第一階段採購評估（概算）</div>
   <h1>BM 系列廚餘機 初步採購評估表</h1>
   <p>設備＋三年耗材含稅總價，附各機型用電、用水估算與安裝現場條件，供貴單位初步評估；正式報價於現場評估後提供。</p>
-  <div class="chips"><span>含三年耗材</span><span>三年保固</span><span>含 5% 營業稅</span><span>可三年分期</span></div>
+  <div class="chips"><span>含三年耗材</span><span>三年保固</span><span>含 5% 營業稅</span></div>
   <div class="for" id="forBox"></div>
 </header>
 
@@ -139,9 +139,7 @@
     <li><b>驗收</b><span>交機日起 1 週內完成運作測試與驗收</span></li>
     <li><b>保固</b><span>安裝日起 3 年</span></li>
     <li><b>耗材</b><span>專用生物芯片，三年價格鎖定</span></li>
-    <li><b>分期</b><span>可選零頭期 36 期（年利率 3%）</span></li>
   </ul>
-  <a class="link" href="loan.html">查看三年分期方案 ›</a>
 </section>
 
 <section class="card">
@@ -185,7 +183,7 @@ data.forEach(function (d) {
 document.getElementById('models').innerHTML = data.map(function (d) {
   return '<div class="m"><div class="name">' + d.m + '</div><div class="use">最大處理量 ' + d.cap + ' kg／日</div>' +
     '<div class="price">' + fmt(d.total) + '<small>元</small></div>' +
-    '<div class="sub">或分期 ' + fmt(d.pay) + ' 元／月 × 36 期</div></div>';
+    '</div>';
 }).join('');
 document.querySelector('#price tbody').innerHTML = data.map(function (d) {
   return '<tr><td>' + d.m + '</td><td>' + fmt(d.dev) + '</td><td>' + fmt(d.con) + '</td><td>' + fmt(d.tax) + '</td><td class="hl">' + fmt(d.total) + '</td></tr>';
