@@ -300,16 +300,16 @@
       <div class="row" style="margin-top:10px"><div><button class="btn sm gray" id="cCopy">複製試算結果</button></div><div><button class="btn sm gray" id="cClear">清除</button></div></div>
     </div>
     <div class="card">
-      <h2>三年分期方案</h2>
-      <div class="hint">零頭期、36 期、年利率 3%，含稅、含三年耗材；BM-50 每月 21,161 元起。</div>
+      <h2>中租三年分期方案</h2>
+      <div class="hint">中租迪和股份有限公司 商用廚餘處理設備分期付款方案。點圖可放大；長按圖片可儲存或轉傳 LINE 給客戶。</div>
+      <img src="chailease-loan.jpg" alt="中租迪和 商用廚餘處理設備分期付款方案" loading="lazy" onclick="openUrl(LOAN_URL)" style="display:block;width:100%;margin-top:8px;border:1px solid var(--bd);border-radius:10px;cursor:zoom-in">
       <div class="row" style="margin-top:10px">
-        <div><a class="btn sm" id="loanOpen" href="https://yuyu-intl.github.io/report/loan.html">查看分期方案</a></div>
-        <div><button class="btn sm gray" id="loanCopy">複製連結給客戶</button></div>
+        <div><button class="btn sm gray" id="loanCopy">複製圖片連結給客戶</button></div>
       </div>
     </div>
     <div class="card">
       <h2>初步採購評估表（A4）</h2>
-      <div class="hint">選客戶指定機型與台數，產生含稅報價、三年分期、規格與水電條件的 A4 初步採購評估表，可存圖片傳 LINE、列印／存 PDF 或複製客戶連結。</div>
+      <div class="hint">選客戶指定機型與台數，產生含稅報價、規格與水電條件的 A4 初步採購評估表，可存圖片傳 LINE、列印／存 PDF 或複製客戶連結。</div>
       <div class="row" style="margin-top:10px"><div><button class="btn sm" onclick="openSheet()">🧾 開啟採購評估表</button></div></div>
     </div>
   </div>
@@ -882,7 +882,7 @@ $('#cCopy').onclick = () => {
   if (navigator.clipboard) navigator.clipboard.writeText(calcText).then(() => alert('已複製，可貼到 LINE 給客戶'), () => prompt('請長按複製', calcText));
   else prompt('請長按複製', calcText);
 };
-const LOAN_URL = 'https://yuyu-intl.github.io/report/loan.html';
+const LOAN_URL = 'https://yuyu-intl.github.io/report/chailease-loan.jpg';   // 中租迪和三年分期方案（圖片）
 // 第一階段 A4 報價單：案件帶入客戶名稱、機型與台數
 const SHEET_URL = 'https://yuyu-intl.github.io/report/sheet.html';
 var MYCASES = [];
@@ -896,7 +896,7 @@ function openSheet(id) {
   openUrl(SHEET_URL + (p.length ? '?' + p.join('&') : ''));
 }
 $('#loanCopy').onclick = () => {
-  const t = 'BM 系列廚餘機 三年分期方案（零頭期、36 期、年利率 3%，含稅含三年耗材）\n' + LOAN_URL;
+  const t = 'BM 系列廚餘機 中租迪和分期付款方案\n' + LOAN_URL;
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => alert('已複製，可貼到 LINE 給客戶'), () => prompt('請長按複製', t));
   else prompt('請長按複製', t);
 };
