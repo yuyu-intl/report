@@ -301,10 +301,11 @@
     </div>
     <div class="card">
       <h2>中租三年分期方案</h2>
-      <div class="hint">中租迪和股份有限公司 商用廚餘處理設備分期付款方案。點圖可放大；長按圖片可儲存或轉傳 LINE 給客戶。</div>
+      <div class="hint">中租迪和股份有限公司 商用廚餘處理設備分期付款方案。點圖可放大；可直接下載中租方案 PDF 傳給客戶，或複製連結貼到 LINE。</div>
       <img src="chailease-loan.jpg" alt="中租迪和 商用廚餘處理設備分期付款方案" loading="lazy" onclick="openUrl(LOAN_URL)" style="display:block;width:100%;margin-top:8px;border:1px solid var(--bd);border-radius:10px;cursor:zoom-in">
       <div class="row" style="margin-top:10px">
-        <div><button class="btn sm gray" id="loanCopy">複製圖片連結給客戶</button></div>
+        <div><button class="btn sm" id="loanPdf">📄 下載中租方案 PDF</button></div>
+        <div><button class="btn sm gray" id="loanCopy">複製 PDF 連結給客戶</button></div>
       </div>
     </div>
     <div class="card">
@@ -883,6 +884,7 @@ $('#cCopy').onclick = () => {
   else prompt('請長按複製', calcText);
 };
 const LOAN_URL = 'https://yuyu-intl.github.io/report/chailease-loan.jpg';   // 中租迪和三年分期方案（圖片）
+const LOAN_PDF = 'https://yuyu-intl.github.io/report/chailease-loan.pdf';   // 中租迪和三年分期方案（PDF，給客戶）
 // 第一階段 A4 報價單：案件帶入客戶名稱、機型與台數
 const SHEET_URL = 'https://yuyu-intl.github.io/report/sheet.html';
 var MYCASES = [];
@@ -895,8 +897,9 @@ function openSheet(id) {
   }
   openUrl(SHEET_URL + (p.length ? '?' + p.join('&') : ''));
 }
+$('#loanPdf').onclick = () => openUrl(LOAN_PDF);
 $('#loanCopy').onclick = () => {
-  const t = 'BM 系列廚餘機 中租迪和分期付款方案\n' + LOAN_URL;
+  const t = 'BM 系列廚餘機 中租迪和分期付款方案（PDF）\n' + LOAN_PDF;
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => alert('已複製，可貼到 LINE 給客戶'), () => prompt('請長按複製', t));
   else prompt('請長按複製', t);
 };
