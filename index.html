@@ -1155,6 +1155,8 @@ function linesTable(lines) {
     '<td>' + l.qty + ' ' + esc(l.unit) + '<br><small>@ ' + (l.price || 0).toLocaleString() + '</small></td><td class="num">' + nt(l.amount) + '</td></tr>').join('') + '</table>';
 }
 function quoteTotalsHtml(q) {
+  if (q.exTax) return '<div class="meta" style="text-align:right"><span style="background:#fff4e0;color:var(--amb);border-radius:6px;padding:1px 6px;font-weight:700">未稅報價單</span> 未稅 ' + nt(q.sub) + '｜營業稅 另計<br><b style="font-size:16px;color:var(--deep)">未稅總額 ' + nt(q.sub) + '（營業稅另計）</b>' +
+    (q.discount ? '<br><span style="color:var(--amb)">折讓合計（未稅）' + nt(q.discount) + '</span>' : '') + '</div>';   // 2026-12-24 未稅報價
   return '<div class="meta" style="text-align:right">未稅 ' + nt(q.sub) + '｜營業稅 5% ' + nt(q.tax) + '<br><b style="font-size:16px;color:var(--deep)">含稅總額 ' + nt(q.total) + '</b>' +
     (q.discount ? '<br><span style="color:var(--amb)">折讓合計（未稅）' + nt(q.discount) + '</span>' : '') + '</div>';
 }
@@ -1245,6 +1247,7 @@ function editQuote(id) {
       '<div><button type="button" class="btn sm gray" onclick="qAdd(\'other\')">＋其他項目</button></div>' +
       '<div><button type="button" class="btn sm gray" onclick="qAdd(\'disc\')">＋優惠減免</button></div></div>' +
       '<div class="hint">設備與三年耗材綁定報價（耗材＝生物芯片一組，每年價格 × 3 年，與設備 3 年保固同期），不能單獨刪除；同一機型多台請用設備「台數」下拉選單，耗材組數會自動相同；不同機型請在上方選機型後按「＋加入此機型」（可多機型一起報價），按設備右側 ✕ 可刪除該機型。其他項目可加安裝、運送等；「＋優惠減免」可填減免金額（例：第一年耗材優惠），選擇從耗材或設備報價單扣除，報價單上顯示為負數。</div>' +
+      '<label class="dl" style="margin-top:12px">報價方式<select id="qExTax" onchange="qCalc()"><option value="">含稅報價（加 5% 營業稅）</option><option value="1"' + (q && q.exTax ? ' selected' : '') + '>未稅報價（營業稅另計）</option></select></label>' +
       '<div id="qTot" style="margin-top:10px"></div></div>' +
     '<div class="card"><div class="hint" style="margin-top:0">正式報價單分兩張：設備報價單（設備＋其他項目）與三年耗材報價單，各自計稅與簽章。</div>' +
       '<label class="dl">設備報價單備註（印在設備報價單）<textarea id="qNote">' + esc(q ? q.note : '') + '</textarea></label>' +
@@ -1305,12 +1308,12 @@ function qCalc() {
       (d ? '｜<span style="color:var(--amb)">折讓 ' + nt(d) + '</span>' : '');
   });
   qSync();
-  const tax = Math.round(sub * 0.05);
-  const t = $('#qTot'); if (t) t.innerHTML = quoteTotalsHtml({ sub: sub, tax: tax, total: sub + tax, discount: disc });
+  const ex = (($('#qExTax') || {}).value === '1'), tax = ex ? 0 : Math.round(sub * 0.05);
+  const t = $('#qTot'); if (t) t.innerHTML = quoteTotalsHtml({ sub: sub, tax: tax, total: sub + tax, discount: disc, exTax: ex });
 }
 async function submitQuote() {
   const g = k => document.querySelector('.qc-' + k).value;
-  const data = { id: QE.id, caseId: QD.caseId, note: $('#qNote').value, consNote: $('#qConsNote').value, lines: qCollect(),
+  const data = { id: QE.id, caseId: QD.caseId, note: $('#qNote').value, consNote: $('#qConsNote').value, lines: qCollect(), exTax: (($('#qExTax') || {}).value === '1'),
     cust: { name: g('name'), taxId: g('taxId'), address: g('address'), contact: g('contact'), phone: g('phone'), email: g('email') } };
   if (!data.cust.name.trim()) { alert('請填寫客戶名稱'); return; }
   if (data.cust.taxId && !/^\d{8}$/.test(data.cust.taxId)) { alert('客戶統一編號須為 8 碼數字（沒有可留空）'); return; }
